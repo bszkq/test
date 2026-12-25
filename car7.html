@@ -1,0 +1,1248 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport"
+content="width=device-width,
+initial-scale=1.0,
+maximum-scale=1.0,
+user-scalable=no">
+
+<title>CH591R-CAR</title><style>
+
+* {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+html,
+body {
+
+    margin: 0;
+
+    width: 100%;
+    height: 100%;
+
+    overflow: hidden;
+
+    background: #0b0d10;
+
+    color: white;
+
+    font-family: Arial, sans-serif;
+}
+
+
+/* ==============================
+   BLUETOOTH
+   ============================== */
+
+.bluetooth {
+
+    position: fixed;
+
+    top: max(15px, env(safe-area-inset-top));
+
+    left: 50%;
+
+    transform: translateX(-50%);
+
+    display: flex;
+
+    flex-direction: column;
+
+    align-items: center;
+
+    gap: 7px;
+
+    z-index: 10;
+}
+
+
+#connect {
+
+    min-width: 180px;
+
+    padding: 11px 22px;
+
+    border: 1px solid #454b52;
+
+    border-radius: 14px;
+
+    background: #20242a;
+
+    color: white;
+
+    font-size: 15px;
+
+    font-weight: bold;
+
+    box-shadow:
+        0 5px 18px rgba(0,0,0,.4);
+}
+
+
+#connect:active {
+
+    transform: scale(.96);
+
+    background: #30363d;
+}
+
+
+#status {
+
+    font-family: monospace;
+
+    font-size: 12px;
+
+    color: #9299a1;
+}
+
+
+#gamepad {
+
+    font-family: monospace;
+
+    font-size: 11px;
+
+    color: #777f88;
+}
+
+
+/* ==============================
+   CONTROLLER
+   ============================== */
+
+.controller {
+
+    width: 100%;
+    height: 100%;
+
+    display: flex;
+
+    justify-content: center;
+
+    align-items: center;
+
+    padding:
+        100px 20px
+        max(25px, env(safe-area-inset-bottom))
+        20px;
+}
+
+
+.controls {
+
+    width: min(90vw, 360px);
+
+    display: grid;
+
+    grid-template-columns: 1fr 1fr 1fr;
+
+    grid-template-rows: 1fr 1fr 1fr;
+
+    gap: 12px;
+
+    aspect-ratio: 1 / 1;
+}
+
+
+.controlButton {
+
+    border: 2px solid #3c434b;
+
+    border-radius: 22px;
+
+    background:
+        linear-gradient(
+            145deg,
+            #292e34,
+            #171b20
+        );
+
+    color: #f1f3f5;
+
+    font-size: 30px;
+
+    font-weight: bold;
+
+    box-shadow:
+        0 7px 14px rgba(0,0,0,.45),
+        inset 0 1px 1px rgba(255,255,255,.08);
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    transition: transform .08s;
+}
+
+
+.controlButton:active,
+.controlButton.pressed {
+
+    transform: scale(.94);
+
+    background: #343a40;
+}
+
+
+#forward {
+
+    grid-column: 2;
+    grid-row: 1;
+}
+
+
+#left {
+
+    grid-column: 1;
+    grid-row: 2;
+}
+
+
+#stop {
+
+    grid-column: 2;
+    grid-row: 2;
+
+    background:
+        linear-gradient(
+            145deg,
+            #552b2b,
+            #321919
+        );
+
+    border-color: #713939;
+
+    font-size: 19px;
+}
+
+
+#right {
+
+    grid-column: 3;
+    grid-row: 2;
+}
+
+
+#reverse {
+
+    grid-column: 2;
+    grid-row: 3;
+}
+
+
+@media (max-height: 600px) {
+
+    .controller {
+        padding-top: 85px;
+    }
+
+    .controls {
+
+        width: min(75vw, 290px);
+
+        gap: 9px;
+    }
+
+    .controlButton {
+
+        border-radius: 17px;
+
+        font-size: 25px;
+    }
+
+}
+
+
+@media (max-width: 350px) {
+
+    .controls {
+
+        width: 90vw;
+
+        gap: 8px;
+    }
+
+}
+
+</style></head><body><div class="bluetooth"><button id="connect">
+    Connect Bluetooth
+</button>
+
+<div id="status">
+    Disconnected
+</div>
+
+<div id="gamepad">
+    PS4: Not Connected
+</div>
+
+</div><div class="controller"><div class="controls">
+
+    <button
+        class="controlButton"
+        id="forward">
+        ▲
+    </button>
+
+    <button
+        class="controlButton"
+        id="left">
+        ◀
+    </button>
+
+    <button
+        class="controlButton"
+        id="stop">
+        STOP
+    </button>
+
+    <button
+        class="controlButton"
+        id="right">
+        ▶
+    </button>
+
+    <button
+        class="controlButton"
+        id="reverse">
+        ▼
+    </button>
+
+</div>
+
+</div><script>
+
+
+/* =====================================================
+   H-BRIDGE
+   ===================================================== */
+
+const FUNC_HBridge_Forward = 0x02;
+
+const FUNC_HBridge_Reverse = 0x03;
+
+const FUNC_HBridge_Break = 0x05;
+
+
+/* =====================================================
+   PACKET
+   ===================================================== */
+
+const PACKET_HEADER = 0xAA;
+
+
+/* =====================================================
+   CHANNEL
+   ===================================================== */
+
+const CHANNEL_1 = 0x01;
+
+const CHANNEL_2 = 0x02;
+
+
+/* =====================================================
+   SPEED
+   ===================================================== */
+
+const SPEED = 100;
+
+
+/* =====================================================
+   BLE
+   ===================================================== */
+
+const SERVICE_UUID = 0xFFE0;
+
+const CHARACTERISTIC_UUID = 0xFFE1;
+
+let bluetoothDevice = null;
+
+let writeCharacteristic = null;
+
+
+/* =====================================================
+   CONNECT
+   ===================================================== */
+
+document
+    .getElementById("connect")
+    .addEventListener(
+        "click",
+        connectBluetooth
+    );
+
+
+async function connectBluetooth()
+{
+
+    try {
+
+        if (!navigator.bluetooth) {
+
+            setStatus(
+                "Web Bluetooth not supported"
+            );
+
+            return;
+        }
+
+
+        setStatus(
+            "Scanning..."
+        );
+
+
+        bluetoothDevice =
+            await navigator.bluetooth.requestDevice({
+
+                filters: [
+                    {
+                        name: "CH591R-CAR"
+                    }
+                ],
+
+                optionalServices: [
+                    SERVICE_UUID
+                ]
+
+            });
+
+
+        setStatus(
+            "Connecting..."
+        );
+
+
+        const server =
+            await bluetoothDevice.gatt.connect();
+
+
+        const service =
+            await server.getPrimaryService(
+                SERVICE_UUID
+            );
+
+
+        writeCharacteristic =
+            await service.getCharacteristic(
+                CHARACTERISTIC_UUID
+            );
+
+
+        bluetoothDevice.addEventListener(
+            "gattserverdisconnected",
+            onDisconnected
+        );
+
+
+        setStatus(
+            "Connected"
+        );
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+        setStatus(
+            "Connection failed"
+        );
+
+    }
+
+}
+
+
+/* =====================================================
+   DISCONNECT
+   ===================================================== */
+
+function onDisconnected()
+{
+
+    writeCharacteristic = null;
+
+    setStatus(
+        "Disconnected"
+    );
+
+}
+
+
+/* =====================================================
+   STATUS
+   ===================================================== */
+
+function setStatus(text)
+{
+
+    document
+        .getElementById("status")
+        .textContent = text;
+
+}
+
+
+/* =====================================================
+   SEND PACKET
+   ===================================================== */
+
+async function sendPacket(
+    func,
+    channel,
+    speed
+)
+{
+
+    if (!writeCharacteristic)
+        return;
+
+
+    const packet =
+        new Uint8Array([
+
+            PACKET_HEADER,
+            0x03,
+            func,
+            channel,
+            speed
+
+        ]);
+
+
+    console.log(
+        "TX:",
+        [...packet]
+            .map(
+                x =>
+                    x
+                    .toString(16)
+                    .padStart(2, "0")
+                    .toUpperCase()
+            )
+            .join(" ")
+    );
+
+
+    try {
+
+        if (
+            writeCharacteristic
+                .properties
+                .writeWithoutResponse
+        ) {
+
+            await writeCharacteristic
+                .writeValueWithoutResponse(
+                    packet
+                );
+
+        }
+        else {
+
+            await writeCharacteristic
+                .writeValue(
+                    packet
+                );
+
+        }
+
+    }
+
+    catch (error) {
+
+        console.error(
+            "BLE Write Error:",
+            error
+        );
+
+    }
+
+}
+
+
+/* =====================================================
+   H-BRIDGE
+   ===================================================== */
+
+function HBridge_Forward(
+    channel
+)
+{
+
+    sendPacket(
+        FUNC_HBridge_Forward,
+        channel,
+        SPEED
+    );
+
+}
+
+
+function HBridge_Reverse(
+    channel
+)
+{
+
+    sendPacket(
+        FUNC_HBridge_Reverse,
+        channel,
+        SPEED
+    );
+
+}
+
+
+function HBridge_Break(
+    channel
+)
+{
+
+    sendPacket(
+        FUNC_HBridge_Break,
+        channel,
+        0
+    );
+
+}
+
+
+/* =====================================================
+   TOUCH BUTTONS
+   ===================================================== */
+
+function setupButton(
+    element,
+    pressFunction,
+    releaseFunction
+)
+{
+
+    let active = false;
+
+
+    element.addEventListener(
+        "pointerdown",
+        function(e)
+        {
+
+            e.preventDefault();
+
+            if (active)
+                return;
+
+            active = true;
+
+            element.classList.add(
+                "pressed"
+            );
+
+            element.setPointerCapture(
+                e.pointerId
+            );
+
+            pressFunction();
+
+        }
+    );
+
+
+    function release()
+    {
+
+        if (!active)
+            return;
+
+        active = false;
+
+        element.classList.remove(
+            "pressed"
+        );
+
+        releaseFunction();
+
+    }
+
+
+    element.addEventListener(
+        "pointerup",
+        release
+    );
+
+
+    element.addEventListener(
+        "pointercancel",
+        release
+    );
+
+
+    element.addEventListener(
+        "lostpointercapture",
+        release
+    );
+
+}
+
+
+/* =====================================================
+   TOUCH DIRECTIONS
+   WIRING REVERSED
+   ===================================================== */
+
+
+/* Forward button → Reverse */
+
+setupButton(
+
+    document.getElementById("forward"),
+
+    function() {
+
+        HBridge_Reverse(
+            CHANNEL_1
+        );
+
+    },
+
+    function() {
+
+        HBridge_Break(
+            CHANNEL_1
+        );
+
+    }
+
+);
+
+
+/* Reverse button → Forward */
+
+setupButton(
+
+    document.getElementById("reverse"),
+
+    function() {
+
+        HBridge_Forward(
+            CHANNEL_1
+        );
+
+    },
+
+    function() {
+
+        HBridge_Break(
+            CHANNEL_1
+        );
+
+    }
+
+);
+
+
+/* Left → Forward */
+
+setupButton(
+
+    document.getElementById("left"),
+
+    function() {
+
+        HBridge_Forward(
+            CHANNEL_2
+        );
+
+    },
+
+    function() {
+
+        HBridge_Break(
+            CHANNEL_2
+        );
+
+    }
+
+);
+
+
+/* Right → Reverse */
+
+setupButton(
+
+    document.getElementById("right"),
+
+    function() {
+
+        HBridge_Reverse(
+            CHANNEL_2
+        );
+
+    },
+
+    function() {
+
+        HBridge_Break(
+            CHANNEL_2
+        );
+
+    }
+
+);
+
+
+/* =====================================================
+   STOP
+   ===================================================== */
+
+document
+    .getElementById("stop")
+    .addEventListener(
+        "pointerdown",
+        function(e)
+        {
+
+            e.preventDefault();
+
+            HBridge_Break(
+                CHANNEL_1
+            );
+
+            HBridge_Break(
+                CHANNEL_2
+            );
+
+        }
+    );
+
+
+/* =====================================================
+   PS4
+   ===================================================== */
+
+let gamepadIndex = null;
+
+
+/*
+   Standard Gamepad mapping:
+
+   0  = Cross
+   6  = L2
+   7  = R2
+
+   12 = D-pad Up
+   13 = D-pad Down
+   14 = D-pad Left
+   15 = D-pad Right
+
+   axes[0] = Left Stick X
+   axes[1] = Left Stick Y
+*/
+
+
+window.addEventListener(
+    "gamepadconnected",
+    function(e)
+    {
+
+        gamepadIndex =
+            e.gamepad.index;
+
+
+        document
+            .getElementById("gamepad")
+            .textContent =
+                "PS4: Connected";
+
+        console.log(
+            "PS4 connected:",
+            e.gamepad.id
+        );
+
+    }
+);
+
+
+window.addEventListener(
+    "gamepaddisconnected",
+    function(e)
+    {
+
+        if (
+            gamepadIndex ===
+            e.gamepad.index
+        ) {
+
+            gamepadIndex = null;
+
+        }
+
+
+        document
+            .getElementById("gamepad")
+            .textContent =
+                "PS4: Not Connected";
+
+    }
+);
+
+
+/* =====================================================
+   GAMEPAD STATE
+   ===================================================== */
+
+let oldL2 = false;
+
+let oldR2 = false;
+
+let oldUp = false;
+
+let oldDown = false;
+
+let oldLeft = false;
+
+let oldRight = false;
+
+let oldCross = false;
+
+
+/* Left stick state */
+
+let oldStickLeft = false;
+
+let oldStickRight = false;
+
+
+/* Dead zone */
+
+const DEAD_ZONE = 0.25;
+
+
+/* =====================================================
+   GAMEPAD LOOP
+   ===================================================== */
+
+function gamepadLoop()
+{
+
+    if (gamepadIndex !== null) {
+
+        const pads =
+            navigator.getGamepads();
+
+
+        const pad =
+            pads[gamepadIndex];
+
+
+        if (pad) {
+
+
+            /* =========================================
+               R2 = FORWARD
+               ========================================= */
+
+            const r2 =
+                pad.buttons[7]?.value > 0.5;
+
+
+            if (r2 && !oldR2) {
+
+                /*
+                   Forward is physically reversed
+                   therefore send Reverse.
+                */
+
+                HBridge_Reverse(
+                    CHANNEL_1
+                );
+
+            }
+
+
+            if (!r2 && oldR2) {
+
+                HBridge_Break(
+                    CHANNEL_1
+                );
+
+            }
+
+
+            /* =========================================
+               L2 = REVERSE
+               ========================================= */
+
+            const l2 =
+                pad.buttons[6]?.value > 0.5;
+
+
+            if (l2 && !oldL2) {
+
+                /*
+                   Reverse is physically reversed
+                   therefore send Forward.
+                */
+
+                HBridge_Forward(
+                    CHANNEL_1
+                );
+
+            }
+
+
+            if (!l2 && oldL2) {
+
+                HBridge_Break(
+                    CHANNEL_1
+                );
+
+            }
+
+
+            /* =========================================
+               D-PAD
+               ========================================= */
+
+            const up =
+                !!pad.buttons[12]?.pressed;
+
+
+            const down =
+                !!pad.buttons[13]?.pressed;
+
+
+            const left =
+                !!pad.buttons[14]?.pressed;
+
+
+            const right =
+                !!pad.buttons[15]?.pressed;
+
+
+            /* UP */
+
+            if (up && !oldUp) {
+
+                HBridge_Reverse(
+                    CHANNEL_1
+                );
+
+            }
+
+
+            if (!up && oldUp) {
+
+                HBridge_Break(
+                    CHANNEL_1
+                );
+
+            }
+
+
+            /* DOWN */
+
+            if (down && !oldDown) {
+
+                HBridge_Forward(
+                    CHANNEL_1
+                );
+
+            }
+
+
+            if (!down && oldDown) {
+
+                HBridge_Break(
+                    CHANNEL_1
+                );
+
+            }
+
+
+            /* LEFT */
+
+            if (left && !oldLeft) {
+
+                HBridge_Forward(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            if (!left && oldLeft) {
+
+                HBridge_Break(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            /* RIGHT */
+
+            if (right && !oldRight) {
+
+                HBridge_Reverse(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            if (!right && oldRight) {
+
+                HBridge_Break(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            /* =========================================
+               LEFT STICK X
+               ========================================= */
+
+            const stickX =
+                pad.axes[0] || 0;
+
+
+            const stickLeft =
+                stickX < -DEAD_ZONE;
+
+
+            const stickRight =
+                stickX > DEAD_ZONE;
+
+
+            /*
+               Stick LEFT
+               → physical LEFT
+               → Reverse wiring
+               → Forward command
+            */
+
+            if (
+                stickLeft &&
+                !oldStickLeft
+            ) {
+
+                HBridge_Forward(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            if (
+                !stickLeft &&
+                oldStickLeft
+            ) {
+
+                HBridge_Break(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            /*
+               Stick RIGHT
+               → Reverse command
+            */
+
+            if (
+                stickRight &&
+                !oldStickRight
+            ) {
+
+                HBridge_Reverse(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            if (
+                !stickRight &&
+                oldStickRight
+            ) {
+
+                HBridge_Break(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            /* =========================================
+               CROSS = STOP
+               ========================================= */
+
+            const cross =
+                !!pad.buttons[0]?.pressed;
+
+
+            if (
+                cross &&
+                !oldCross
+            ) {
+
+                HBridge_Break(
+                    CHANNEL_1
+                );
+
+                HBridge_Break(
+                    CHANNEL_2
+                );
+
+            }
+
+
+            /* =========================================
+               SAVE STATE
+               ========================================= */
+
+            oldL2 = l2;
+
+            oldR2 = r2;
+
+            oldUp = up;
+
+            oldDown = down;
+
+            oldLeft = left;
+
+            oldRight = right;
+
+            oldStickLeft =
+                stickLeft;
+
+            oldStickRight =
+                stickRight;
+
+            oldCross =
+                cross;
+
+        }
+
+    }
+
+
+    requestAnimationFrame(
+        gamepadLoop
+    );
+
+}
+
+
+requestAnimationFrame(
+    gamepadLoop
+);
+
+</script></body></html>
